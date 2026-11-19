@@ -920,7 +920,13 @@ mod tests {
         assert_close(h.color(), h.sheet_color(surface_hover()));
 
         // The label's colour is written to its own entity while the tween system runs
-        let label = h.frame.world.entity(h.widget).unwrap().get(children()).unwrap()[0];
+        let label = h
+            .frame
+            .world
+            .entity(h.widget)
+            .unwrap()
+            .get(children())
+            .unwrap()[0];
         let label_color = h.frame.world.get(label, color()).map(|v| *v).unwrap();
         assert_close(label_color, h.sheet_color(element_hover()));
 

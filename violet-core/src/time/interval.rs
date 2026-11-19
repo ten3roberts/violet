@@ -71,7 +71,7 @@ mod test {
     use super::*;
     use crate::time::{assert_dur, setup_timers};
 
-    fn assert_interval(
+    async fn assert_interval(
         start: Instant,
         stream: impl Stream<Item = Instant> + Unpin,
         expected: impl IntoIterator<Item = (Duration, Duration)>,
@@ -79,11 +79,8 @@ mod test {
         let mut expected_deadline = start;
         let mut last = start;
 
-        for (i, (deadline, (expected_fixed, expected_wall))) in
-            futures::executor::block_on_stream(stream)
-                .zip(expected)
-                .enumerate()
-        {
+        let mut ticks = stream.zip(futures::stream::iter(expected)).enumerate();
+        while let Some((i, (deadline, (expected_fixed, expected_wall)))) = ticks.next().await {
             let elapsed = last.elapsed();
             last = Instant::now();
 
@@ -105,8 +102,8 @@ mod test {
         }
     }
 
-    #[test]
-    fn interval() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn interval() {
         let (handle, j) = setup_timers();
 
         let now = Instant::now();
@@ -126,15 +123,15 @@ mod test {
         let interval = Interval::new(&handle, now, Duration::from_millis(100));
 
         #[cfg(not(miri))]
-        assert_interval(now, interval, expected);
+        assert_interval(now, interval, expected).await;
 
         drop(handle);
 
         j.join().unwrap();
     }
 
-    #[test]
-    fn interval_burst() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn interval_burst() {
         let (handle, j) = setup_timers();
 
         let now = Instant::now();
@@ -185,7 +182,7 @@ mod test {
             .map(|v| v.0);
 
         #[cfg(not(miri))]
-        assert_interval(now, interval, expected);
+        assert_interval(now, interval, expected).await;
 
         drop(handle);
         j.join().unwrap();

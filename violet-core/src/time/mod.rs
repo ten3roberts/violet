@@ -400,11 +400,11 @@ mod test {
 
     use super::*;
 
-    #[test]
-    fn sleep() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sleep() {
         let (handle, j) = setup_timers();
         let now = Instant::now();
-        futures::executor::block_on(async move {
+        async move {
             Sleep::new(&handle, Instant::now() + Duration::from_millis(500)).await;
 
             eprintln!("Timer 1 finished");
@@ -415,19 +415,20 @@ mod test {
             Sleep::new(&handle, now - Duration::from_millis(100)).await;
 
             eprintln!("Expired timer finished")
-        });
+        }
+        .await;
 
         #[cfg(not(miri))]
         assert_dur(now.elapsed(), Duration::from_millis(500 + 1000), "seq");
         j.join().unwrap();
     }
 
-    #[test]
-    fn sleep_join() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sleep_join() {
         let (handle, j) = setup_timers();
 
         let now = Instant::now();
-        futures::executor::block_on(async move {
+        async move {
             let sleep_1 = Sleep::new(&handle, Instant::now() + Duration::from_millis(500));
 
             eprintln!("Timer 1 finished");
@@ -440,19 +441,20 @@ mod test {
             futures::join!(sleep_1, sleep_2, sleep_3);
 
             eprintln!("Expired timer finished")
-        });
+        }
+        .await;
 
         #[cfg(not(miri))]
         assert_dur(now.elapsed(), Duration::from_millis(1000), "join");
         j.join().unwrap();
     }
 
-    #[test]
-    fn sleep_race() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sleep_race() {
         let (handle, j) = setup_timers();
 
         let now = Instant::now();
-        futures::executor::block_on(async move {
+        async move {
             {
                 let mut sleep_1 =
                     Sleep::new(&handle, Instant::now() + Duration::from_millis(500)).fuse();
@@ -469,19 +471,20 @@ mod test {
 
             let _never_polled = Sleep::new(&handle, Instant::now() + Duration::from_millis(2000));
             futures::pin_mut!(_never_polled);
-        });
+        }
+        .await;
 
         #[cfg(not(miri))]
         assert_dur(now.elapsed(), Duration::from_millis(2000), "race");
         j.join().unwrap();
     }
 
-    #[test]
-    fn sleep_identical() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sleep_identical() {
         let (handle, j) = setup_timers();
 
         let now = Instant::now();
-        futures::executor::block_on(async move {
+        async move {
             let deadline = now + Duration::from_millis(500);
             stream::iter(
                 (0..100)
@@ -493,19 +496,20 @@ mod test {
                 // Sleep::new(&handle, Instant::now() + Duration::from_millis(100)).await;
             })
             .await;
-        });
+        }
+        .await;
 
         #[cfg(not(miri))]
         assert_dur(now.elapsed(), Duration::from_millis(500), "seq");
         j.join().unwrap();
     }
 
-    #[test]
-    fn sleep_reset() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sleep_reset() {
         let (handle, j) = setup_timers();
 
         let now = Instant::now();
-        futures::executor::block_on(async move {
+        async move {
             let sleep = Sleep::new(&handle, Instant::now() + Duration::from_millis(500));
 
             futures::pin_mut!(sleep);
@@ -516,7 +520,8 @@ mod test {
                 .reset(Instant::now() + Duration::from_millis(1000));
 
             sleep.as_mut().await;
-        });
+        }
+        .await;
 
         #[cfg(not(miri))]
         assert_dur(now.elapsed(), Duration::from_millis(1500), "seq");
